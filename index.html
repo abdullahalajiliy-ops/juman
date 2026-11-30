@@ -216,6 +216,24 @@ svg.tw{width:1em;height:1em;display:inline-block;vertical-align:-.14em}
 @keyframes bob{50%{transform:translateY(-4px)}}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 @keyframes hop{30%{transform:translateY(-14px) rotate(-10deg)}60%{transform:translateY(0) scale(1.1,.9)}}
+.opts.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;direction:ltr}
+.tile{min-width:54px;min-height:58px;padding:0 14px;border-radius:14px;border:3px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:26px;box-shadow:0 4px 0 var(--line);cursor:pointer}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.tile.used{visibility:hidden}
+.tile.bad{animation:shake .4s;border-color:var(--coral)}
+.tile.hint{border-color:var(--sun-d);background:var(--sun);color:#2a1d00}
+.slots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;direction:ltr;min-height:50px}
+.sl{display:inline-grid;place-items:center;min-width:32px;height:46px;border-bottom:4px solid var(--line);font-size:30px;font-weight:800;line-height:1}
+.sl.on{border-color:var(--ok)}
+.slots.words .sl{min-width:0;padding:0 6px;font-size:clamp(20px,5.6vw,26px)}
+.slots.words .sl:not(.on){min-width:48px}
+.opts.pairs{gap:10px 14px}
+.pr{position:relative;min-height:68px;border:3px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font-weight:800;font-size:clamp(19px,5vw,24px);box-shadow:0 4px 0 var(--line);display:grid;place-items:center;padding:4px 8px;cursor:pointer}
+.pr .emo{font-size:42px}
+.pr .blob{width:44px}
+.pr.sel{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 16%,var(--card));box-shadow:0 4px 0 var(--sky)}
+.pr.done{border-color:var(--ok);box-shadow:none;opacity:.5}
+.pr.bad{animation:shake .4s;border-color:var(--coral)}
 </style>
 </head>
 <body>
@@ -352,14 +370,14 @@ const OLD=[
 const SUBJ=[
  {id:'en2',t:'الإنجليزي',title:'الإنجليزي: التقييم الثاني',sub:'جسمي، وأصوات الحروف من <bdi>A</bdi> إلى <bdi>L</bdi>، وجملتا <bdi>This is</bdi> و<bdi>These are</bdi>.',note:'المحتوى مأخوذ من ملخص التقييم الثاني لمادة الإنجليزي.',levels:[
   {id:'body1',t:'جسمي',e:'🧒',kind:'body',types:['point','tap'],items:BODY},
-  {id:'body2',t:'تهجئة الجسم',e:'✏️',kind:'body',types:['spell','spell','tap','point'],items:BODY},
+  {id:'body2',t:'تهجئة الجسم',e:'✏️',kind:'body',types:['spell','build','build','tap'],items:BODY},
   {id:'phon1',t:'أصوات الحروف',e:'🔡',kind:'phon',types:['first','find'],items:PHON},
-  {id:'phon2',t:'الكلمة الصحيحة',e:'🪁',kind:'phon',types:['confuse','spell','p2w'],items:PHON},
-  {id:'this1',t:'This is / These are',e:'👉',kind:'this',types:['sent','fill'],items:THIS},
+  {id:'phon2',t:'الكلمة الصحيحة',e:'🪁',kind:'phon',types:['confuse','build','pairs','p2w'],items:PHON},
+  {id:'this1',t:'This is / These are',e:'👉',kind:'this',types:['sent','fill','order','order'],items:THIS},
   {id:'en2x',t:'تحدي الإنجليزي',e:'🏆',kind:'mix',n:10}]},
  {id:'sci2',t:'العلوم',title:'العلوم: الحواس الخمس',sub:'كل حاسة وعضوها، وأي حاسة نستخدم مع كل شيء.',note:'المحتوى مأخوذ من ملخص التقييم الثاني لمادة العلوم.',levels:[
-  {id:'sen1',t:'الحواس وأعضاؤها',e:'👁️',kind:'sense',types:['organ','organ2'],items:SENSE},
-  {id:'sen2',t:'نستخدم حواسنا',e:'🔔',kind:'sense',types:['object','sentence'],items:SENSE},
+  {id:'sen1',t:'الحواس وأعضاؤها',e:'👁️',kind:'sense',types:['organ','organ2','pairs'],items:SENSE},
+  {id:'sen2',t:'نستخدم حواسنا',e:'🔔',kind:'sense',types:['object','sentence','order'],items:SENSE},
   {id:'sci2x',t:'تحدي العلوم',e:'🏆',kind:'mix',n:8}]},
  {id:'math2',t:'الرياضيات',title:'الرياضيات: العدّ القفزي',sub:'نعدّ بالاثنين وبالخمسة وبالعشرة، ونضيف العدد نفسه كل مرة.',note:'المحتوى مأخوذ من ملخص التقييم الثاني لمادة الرياضيات.',levels:[
   {id:'cnt2',t:'العدّ بـ 2',e:'🐝',kind:'skip',types:['seq','next'],items:[['2','',2]]},
@@ -369,7 +387,7 @@ const SUBJ=[
  {id:'gen',t:'مفردات إضافية',title:'مفردات إنجليزي إضافية',sub:'كلمات عامة للصف الأول: الحروف والألوان والأرقام والحيوانات وغيرها.',note:'هذه الأسئلة عيّنة عامة، وليست من ملخصات المدرسة.',levels:OLD}
 ];
 const ALL=SUBJ.flatMap(s=>s.levels);
-const TYPES={letter:['first','find','p2w'],color:['p2w','w2p'],number:['count','w2d'],pic:['p2w','w2p']};
+const TYPES={letter:['first','find','p2w'],color:['p2w','w2p','pairs'],number:['count','w2d','pairs'],pic:['p2w','w2p','pairs']};
 const COUNT_E=['🍎','⭐','🎈','🐟','🌼','🚗'];
 const TRACK={2:['🐝','🌸'],5:['🐰','🥕'],10:['🐱','🐟']};
 const AVS=['🦁','🐯','🐼','🐰','🦊','🐸','🐵','🐨'];
@@ -402,7 +420,7 @@ const picOnly=p=>p==='JUG'?`<span class="svgpic">${JUG}</span>`:`<span>${p}</spa
 
 /* ---------- state ---------- */
 let S={name:'جمان',av:'',lv:{},xp:0,mute:false,subj:'en2',m:{},dd:[],day:{},dm:0},G=null,pending=null;
-const VER='3.0';
+const VER='4.0';
 const dayNo=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 const IV=[0,1,3,7,16];
 const mkey=(lv,it)=>lv.kind+':'+(lv.kind==='skip'?it[2]:it[0]);
@@ -610,6 +628,21 @@ function makeQ(lv,it){
   if(type==='spell'){const ix=[...it[0]].map((ch,i)=>/[a-z]/.test(ch)?i:-1).filter(i=>i>=0);q.idx=pick(ix);q.opts=letterOpts(it[0],q.idx,false);q.ans=q.opts.indexOf(it[0][q.idx]);return q}
   if(type==='confuse'){q.opts=shuffle([it[0],...shuffle(it[3].slice()).slice(0,2)]);q.ans=q.opts.indexOf(it[0]);return q}
   if(type==='tap'){q.opts=[];q.ans=-1;return q}
+  if(type==='build'){
+    const w=it[0].replace(/[^a-z]/g,'');
+    q.target=[...w];q.tiles=shuffle([...q.target,...shuffle(LETTERS.filter(x=>!w.includes(x))).slice(0,2)]);
+    q.opts=[];q.ans=-1;return q;
+  }
+  if(type==='order'){
+    if(lv.kind==='this'){q.many=Math.random()<.5;q.n=q.many?pick([2,2,3]):1;q.sent=q.many?`These are ${it[1]}.`:`This is ${it[0]}.`;q.target=q.sent.slice(0,-1).split(' ');q.tiles=shuffle([...q.target,...(q.many?['This','is']:['These','are'])])}
+    else{q.target=it[6].slice(0,-1).split(' ');q.tiles=shuffle([...q.target,pick(lv.items.filter(x=>x!==it))[3]])}
+    q.opts=[];q.ans=-1;return q;
+  }
+  if(type==='pairs'){
+    const set=[it,...others(lv,it)].slice(0,4);
+    q.pairs=shuffle(set.slice());q.right=shuffle(set.slice());
+    q.opts=[];q.ans=-1;return q;
+  }
   if(type==='sent'||type==='fill'){
     q.many=Math.random()<.5;q.n=q.many?pick([2,2,3]):1;
     q.sent=q.many?`These are ${it[1]}.`:`This is ${it[0]}.`;
@@ -672,6 +705,9 @@ function askText(q){
     case 'seq':return `ما الرقم الناقص؟ نعدّ بـ ${q.step}`;
     case 'next':return `ما الرقم التالي؟ نعدّ بـ ${q.step}`;
     case 'rule':return 'نعدّ بكم في هذه السلسلة؟';
+    case 'build':return 'رتّبي الحروف لتكتبي الكلمة';
+    case 'order':return 'رتّبي الكلمات لتكوّني الجملة';
+    case 'pairs':return 'طابقي كل كلمة مع صورتها';
   }
   return '';
 }
@@ -679,12 +715,15 @@ function sayText(q){
   const it=q.item;
   if(q.type==='find') return it[0][0];
   if(q.type==='organ') return it[0];
-  return ['first','w2p','w2d','tap'].includes(q.type)?it[0]:'';
+  if(q.type==='order') return q.lv.kind==='this'?q.sent:it[6];
+  if(q.type==='pairs') return '';
+  return ['first','w2p','w2d','tap','build'].includes(q.type)?it[0]:'';
 }
 function afterText(q){
   const it=q.item;
+  if(q.type==='pairs') return '';
   if(q.lv.kind==='this') return q.sent;
-  if(q.type==='sentence') return it[6];
+  if(q.type==='sentence'||q.type==='order') return it[6];
   if(q.lv.kind==='skip') return q.type==='rule'?String(q.step):String(q.seq[q.miss]);
   return it[0];
 }
@@ -709,6 +748,9 @@ function stimHTML(q){
     case 'object':return `<span class="emo">${q.obj}</span>`;
     case 'sentence':return `<div class="sentence" dir="ltr">${it[6].replace(` ${it[3]} `,' <span class="blank"></span> ')}</div>`;
     case 'seq':case 'next':case 'rule':return trackHTML(q,q.type==='rule');
+    case 'build':return (k==='body'?bodySVG(it[2]):picHTML(it,k))+`<div class="row">${sb}<div class="slots" id="slots"></div></div>`;
+    case 'order':return (k==='this'?`<div class="pics">${Array(q.n).fill(picOnly(it[2])).join('')}</div>`:`<span class="emo">${it[2]}</span>`)+`<div class="row">${sb}</div><div class="slots words" id="slots"></div>`;
+    case 'pairs':return '';
   }
   return `<div class="row">${sb}<span class="word" dir="ltr">${it[0]}</span></div>`;
 }
@@ -729,6 +771,8 @@ function optHTML(q,o){
 }
 function meaning(q){
   const it=q.item,k=q.lv.kind;
+  if(q.type==='pairs') return '<small>طابقتِ كل الأزواج</small>';
+  if(q.type==='order'&&k==='sense') return `<small><bdi dir="ltr">${it[6]}</bdi> = ${it[7]}</small>`;
   if(k==='this') return `<small><bdi dir="ltr">${q.sent}</bdi> ${q.many?'(أكثر من واحد)':'(شيء واحد)'}</small>`;
   if(q.type==='sentence') return `<small><bdi dir="ltr">${it[6]}</bdi> = ${it[7]}</small>`;
   if(k==='sense') return `<small><bdi dir="ltr">${cap(it[0])}</bdi> = ${it[1]} (${it[4]})</small>`;
@@ -742,7 +786,7 @@ function start(i){
   if(G)clearTimeout(G.tid);
   clearTimeout(sayT);
   const daily=i==='daily',sb=subj();
-  G={sb,i,daily,q:daily?buildDaily():buildQs(sb,sb.levels[i]),k:0,pts:0,miss:0,streak:0,lock:false,cur:null,at:null};
+  G={sb,i,daily,q:daily?buildDaily():buildQs(sb,sb.levels[i]),k:0,pts:0,miss:0,streak:0,lock:false,cur:null,at:null,nq:0,n1:0,t0:Date.now()};
   const need=new Set();
   G.q.forEach(q=>{[sayText(q),afterText(q)].forEach(w=>{if(w){const k=clipKey(w);need.add(k);loadClip(k).catch(()=>{})}})});
   Object.keys(BUF).forEach(k=>{if(!need.has(k)&&!/^(try-again|excellent|great|well-done|you-win)$/.test(k))delete BUF[k]});
@@ -761,9 +805,13 @@ function nextQ(){
   clearTimeout(sayT);
   $('#ask').innerHTML=askText(q);
   $('#stim').innerHTML=stimHTML(q);
-  $('#opts').className='opts'+(q.type==='sent'?' one':'');
+  q.pos=0;q.bad=0;q.sel=null;q.done=0;
+  $('#stim').hidden=q.type==='pairs';
+  $('#opts').className='opts'+(q.type==='sent'?' one':q.type==='build'||q.type==='order'?' tiles':q.type==='pairs'?' pairs':'');
   $('#opts').hidden=q.type==='tap';
   $('#opts').innerHTML=q.opts.map((o,j)=>{const sp=optSay(q,o);return `<button class="opt${sp?' hs':''}" type="button" data-j="${j}">${optHTML(q,o)}${sp}</button>`}).join('');
+  if(q.tiles){$('#opts').innerHTML=q.tiles.map((t,j)=>`<button class="tile" type="button" data-t="${j}">${esc(t)}</button>`).join('');drawSlots(q)}
+  if(q.pairs){$('#opts').innerHTML=q.pairs.map((a,i)=>{const b=q.right[i];return `<button class="pr" type="button" data-s="l" data-k="${esc(a[0])}"><span dir="ltr">${q.lv.kind==='sense'?cap(a[0]):a[0]}</span></button><button class="pr" type="button" data-s="r" data-k="${esc(b[0])}">${pairPic(q,b)}</button>`}).join('')}
   $('#fb').innerHTML='';
   setM('think');
   updBar();
@@ -771,6 +819,50 @@ function nextQ(){
   const word=()=>{if(G.cur===q&&!G.lock&&!$('#play').hidden&&w)say(w)};
   sayT=setTimeout(()=>{if(!prev||prev.type!==q.type)sayAr(plain(askText(q)),word);else word()},250);
   twfix($('#play'));
+}
+function pairPic(q,x){
+  const k=q.lv.kind;
+  if(k==='number') return `<span class="dig" dir="ltr">${x[2]}</span>`;
+  if(k==='sense') return `<span class="emo">${x[2]}</span>`;
+  return picHTML(x,k);
+}
+function drawSlots(q){
+  const el=$('#slots');if(!el)return;
+  el.innerHTML=q.type==='build'?q.target.map((ch,i)=>`<b class="sl${i<q.pos?' on':''}">${i<q.pos?ch:''}</b>`).join(''):q.target.slice(0,q.pos).map(w=>`<b class="sl on">${esc(w)}</b>`).join('')+(q.pos<q.target.length?'<b class="sl"></b>':'<b class="sl on">.</b>');
+}
+function softMiss(q){if(!q.tried)firstMiss(q);else tone(SND.no)}
+function tileTap(btn,e){
+  if(!G||G.lock) return;
+  const q=G.cur,t=q.tiles[+btn.dataset.t];
+  if(t===q.target[q.pos]){
+    btn.classList.add('used');btn.disabled=true;q.pos++;q.bad=0;
+    [...$('#opts').children].forEach(b=>b.classList.remove('hint','bad'));
+    tone(SND.tap,1+q.pos*.07);drawSlots(q);
+    if(q.pos>=q.target.length){G.at=[e.clientX,e.clientY];resolve(true)}
+  }else{
+    btn.classList.remove('bad');void btn.offsetWidth;btn.classList.add('bad');
+    q.bad++;softMiss(q);
+    if(q.bad>=2){const h=[...$('#opts').children].find(b=>!b.disabled&&q.tiles[+b.dataset.t]===q.target[q.pos]);if(h)h.classList.add('hint')}
+  }
+}
+function pairTap(btn,e){
+  if(!G||G.lock||btn.disabled) return;
+  const q=G.cur,side=btn.dataset.s;
+  if(q.sel&&q.sel!==btn&&q.sel.dataset.s!==side){
+    const a=q.sel;q.sel=null;a.classList.remove('sel');
+    if(a.dataset.k===btn.dataset.k){
+      [a,btn].forEach(x=>{x.classList.add('done');x.disabled=true});
+      q.done++;tone(SND.tap,1+q.done*.1);
+      if(q.done>=q.pairs.length){G.at=[e.clientX,e.clientY];resolve(true)}else say(btn.dataset.k);
+    }else{
+      [a,btn].forEach(x=>{x.classList.remove('bad');void x.offsetWidth;x.classList.add('bad')});
+      softMiss(q);
+    }
+  }else{
+    if(q.sel) q.sel.classList.remove('sel');
+    q.sel=btn;btn.classList.add('sel');tone(SND.tap);
+    if(side==='l') say(btn.dataset.k);
+  }
 }
 function optSay(q,o){
   const w=q.type==='sent'?o:q.type==='sentence'?o[3]:['point','p2w','organ2','object'].includes(q.type)?o[0]:'';
@@ -823,6 +915,7 @@ function resolve(ok){
   G.lock=true;
   const q=G.cur,after=afterText(q),g=G,k=G.k;
   if(!q.tried) rec(q,ok);
+  if(!q.re){G.nq++;if(ok&&!q.tried)G.n1++}
   tick(ok&&!q.tried);save();
   clearTimeout(sayT);
   if(q.lv.kind==='skip'&&q.type!=='rule'){const t=$('#stim .cl.q');if(t){t.className='cl done';t.textContent=q.seq[q.miss]}}
@@ -840,7 +933,7 @@ function resolve(ok){
     G.k++;updBar();
     const adv=()=>{if(G!==g||G.k!==k+1||$('#play').hidden)return;clearTimeout(G.tid);G.tid=setTimeout(nextQ,700)};
     G.tid=setTimeout(nextQ,S.mute?1500:5500);
-    sayT=setTimeout(()=>say(after,null,adv),380);
+    if(after) sayT=setTimeout(()=>say(after,null,adv),380);else{clearTimeout(G.tid);G.tid=setTimeout(nextQ,1300)}
   }else{
     if(!q.tried){G.miss++;requeue(q)}
     G.streak=0;
@@ -878,6 +971,7 @@ function finish(){
     $('#next').classList.toggle('primary',st===3&&!rest);$('#again').classList.toggle('primary',st<3&&!rest);
     $('#toMap').classList.toggle('primary',rest);
   }
+  {const sec=Math.round((Date.now()-G.t0)/1000);line+=` الدقة ${G.nq?Math.round(G.n1/G.nq*100):0}%، والوقت ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}.`}
   if(rest) line+=' لعبتِ كثيراً اليوم، خذي استراحة ونكمل غداً.';
   save();renderTop();show('result');
   $('#rStars').innerHTML=[0,1,2].map(k=>star(k<st).replace('class="st on"',`class="st on" style="animation-delay:${k*.35}s"`)).join('');
@@ -926,7 +1020,7 @@ $('#sp0').setAttribute('points',SP);
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;S.subj=b.dataset.s;save();renderHome()});
 $('#path').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&!b.disabled)start(+b.dataset.i)});
 $('#hello').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)start(b.dataset.i==='daily'?'daily':+b.dataset.i)});
-$('#opts').addEventListener('click',e=>{const sp=e.target.closest('.osay');if(sp){say(sp.dataset.w);return}const b=e.target.closest('.opt');if(b){if(G&&!G.lock){G.at=[e.clientX,e.clientY];tone(SND.tap)}answer(+b.dataset.j,b)}});
+$('#opts').addEventListener('click',e=>{const tl=e.target.closest('.tile');if(tl)return tileTap(tl,e);const pr=e.target.closest('.pr');if(pr)return pairTap(pr,e);const sp=e.target.closest('.osay');if(sp){say(sp.dataset.w);return}const b=e.target.closest('.opt');if(b){if(G&&!G.lock){G.at=[e.clientX,e.clientY];tone(SND.tap)}answer(+b.dataset.j,b)}});
 $('#stim').addEventListener('click',e=>{if(e.target.closest('#sayBtn')){say(sayText(G.cur)||afterText(G.cur));return}tapBody(e)});
 $('#fb').addEventListener('click',e=>{if(e.target.closest('#go'))nextQ()});
 function leave(){if(!G)return show('home');clearTimeout(G.tid);clearTimeout(sayT);stopVoice();if(!$('#play').hidden&&G.k>=G.q.length)return finish();show('home')}
