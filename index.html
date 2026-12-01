@@ -234,6 +234,7 @@ svg.tw{width:1em;height:1em;display:inline-block;vertical-align:-.14em}
 .pr.sel{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 16%,var(--card));box-shadow:0 4px 0 var(--sky)}
 .pr.done{border-color:var(--ok);box-shadow:none;opacity:.5}
 .pr.bad{animation:shake .4s;border-color:var(--coral)}
+.ask small{display:block;font-size:16px;font-weight:700;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -419,13 +420,48 @@ function picHTML(it,kind){
 const picOnly=p=>p==='JUG'?`<span class="svgpic">${JUG}</span>`:`<span>${p}</span>`;
 
 /* ---------- state ---------- */
-let S={name:'جمان',av:'',lv:{},xp:0,mute:false,subj:'en2',m:{},dd:[],day:{},dm:0},G=null,pending=null;
-const VER='4.0';
+let S={name:'جمان',av:'',lv:{},xp:0,mute:false,subj:'en2',m:{},dd:[],day:{},dm:0,runs:{}},G=null,pending=null;
+const VER='4.2';
 const dayNo=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 const IV=[0,1,3,7,16];
 const mkey=(lv,it)=>lv.kind+':'+(lv.kind==='skip'?it[2]:it[0]);
 const KIDX={};
 SUBJ.forEach(sb=>sb.levels.forEach(l=>{if(l.kind==='mix')return;l.items.forEach(it=>{const k=mkey(l,it);if(!KIDX[k])KIDX[k]={sb,lv:l,it}})}));
+/* Resume: an unfinished level is stored so leaving and coming back continues from the same question. */
+const ITMAP=new Map(),LVID={};
+ALL.forEach(l=>{LVID[l.id]=l;(l.items||[]).forEach((it,i)=>{if(!ITMAP.has(it))ITMAP.set(it,[l.id,i])})});
+function pack(v){
+  if(v&&typeof v==='object'){
+    if(v.id&&LVID[v.id]===v) return {$l:v.id};
+    if(ITMAP.has(v)) return {$i:ITMAP.get(v)};
+    if(v.nodeType) return null;
+    if(Array.isArray(v)) return v.map(pack);
+    const o={};for(const k in v){if(k!=='sel')o[k]=pack(v[k])}return o;
+  }
+  return v;
+}
+function unpack(v){
+  if(v&&typeof v==='object'){
+    if(v.$l) return LVID[v.$l];
+    if(v.$i) return LVID[v.$i[0]].items[v.$i[1]];
+    if(Array.isArray(v)) return v.map(unpack);
+    const o={};for(const k in v)o[k]=unpack(v[k]);return o;
+  }
+  return v;
+}
+const runKey=()=>G.daily?'daily':G.sb.id+':'+G.i;
+function saveRun(){
+  S.runs[runKey()]={v:VER,d:dayNo(),k:G.k,pts:G.pts,miss:G.miss,streak:G.streak,nq:G.nq,n1:G.n1,el:Date.now()-G.t0,q:pack(G.q)};
+  const ks=Object.keys(S.runs);
+  if(ks.length>6) delete S.runs[ks.sort((a,b)=>S.runs[a].d-S.runs[b].d)[0]];
+  save();
+}
+function loadRun(key,daily){
+  const r=S.runs[key],t=dayNo();
+  if(!r||r.v!==VER||r.d<t-7||(daily&&r.d!==t)) return null;
+  try{const q=unpack(r.q);if(Array.isArray(q)&&q.length&&q.every(x=>x&&x.lv&&x.item&&x.type))return Object.assign({},r,{q})}catch(e){}
+  return null;
+}
 const setM=m=>{const el=$('#masc');el.innerHTML=mascot(m);el.dataset.m=m};
 /* Leitner boxes: first-try correct moves an item up a box, a miss sends it back to box 1. */
 function rec(q,ok){
@@ -444,6 +480,7 @@ function load(d){
   if(o&&typeof o==='object') S=Object.assign(S,o);
   if(!S.lv||typeof S.lv!=='object') S.lv={};
   if(!S.m||typeof S.m!=='object') S.m={};
+  if(!S.runs||typeof S.runs!=='object'||Array.isArray(S.runs)) S.runs={};
   if(!S.day||typeof S.day!=='object') S.day={};
   if(!Array.isArray(S.dd)) S.dd=[];
   if(!AVS.includes(S.av)) S.av='';
@@ -575,6 +612,7 @@ function renderTop(){
 function renderHome(){
   renderTop();
   const sb=subj(),L=sb.levels,nx=nextLevel(sb);
+  const rk=Object.keys(S.runs).filter(k=>k.startsWith(sb.id+':')&&loadRun(k,false)).sort((a,b)=>S.runs[b].d-S.runs[a].d)[0],go=rk?+rk.split(':')[1]:nx,dr=!!loadRun('daily',true);
   $('#tabs').innerHTML=SUBJ.map(s=>{const got=s.levels.reduce((a,l)=>a+starsOf(l),0);return `<button class="tab" type="button" role="tab" data-s="${s.id}" aria-selected="${s.id===sb.id}">${s.t}<small>${got}/${s.levels.length*3}</small></button>`}).join('');
   $('#subjTitle').textContent=sb.title;
   $('#subjSub').innerHTML=sb.sub;
@@ -584,7 +622,7 @@ function renderHome(){
     return `<li class="node${open?'':' locked'}${i===nx&&!st?' now':''}" style="--x:${[0,1,0,-1][i%4]}"><button type="button" data-i="${i}" ${open?'':'disabled'} aria-label="المرحلة ${i+1}: ${l.t}">${open?l.e:LOCK}<b>${i+1}</b></button><div class="lbl">${l.t}</div><div class="mini" aria-label="${st} من 3 نجوم">${star(st>0)+star(st>1)+star(st>2)}</div></li>`;
   }).join('');
   const tot=L.reduce((a,l)=>a+starsOf(l),0);
-  $('#hello').innerHTML=`<div class="mascot">${mascot('happy')}</div><div><h2>أهلاً يا جمان!</h2><p><b>الصف الأول.</b> ${tot?`جمعتِ ${tot} نجمة من ${L.length*3} في ${sb.t}. واصلي!`:`ابدئي أول مرحلة في ${sb.t} واربحي نجومك.`}</p></div>${S.dm!==dayNo()?`<button class="btn primary" type="button" data-i="daily">🎯 مهمة اليوم</button><button class="btn" type="button" data-i="${nx}">المرحلة ${nx+1}: ${L[nx].t}</button>`:`<button class="btn primary" type="button" data-i="${nx}">العبي: المرحلة ${nx+1}، ${L[nx].t}</button>`}<div class="week" aria-label="أيام اللعب هذا الأسبوع">${weekDots()}<span>${S.dm===dayNo()?'أكملتِ مهمة اليوم':'أيام مهماتي'}</span></div>`;
+  $('#hello').innerHTML=`<div class="mascot">${mascot('happy')}</div><div><h2>أهلاً يا جمان!</h2><p><b>الصف الأول.</b> ${tot?`جمعتِ ${tot} نجمة من ${L.length*3} في ${sb.t}. واصلي!`:`ابدئي أول مرحلة في ${sb.t} واربحي نجومك.`}</p></div>${S.dm!==dayNo()?`<button class="btn primary" type="button" data-i="daily">🎯 ${dr?'أكملي مهمة اليوم':'مهمة اليوم'}</button><button class="btn" type="button" data-i="${go}">${rk?'أكملي ':''}المرحلة ${go+1}: ${L[go].t}</button>`:`<button class="btn primary" type="button" data-i="${go}">${rk?'أكملي':'العبي'}: المرحلة ${go+1}، ${L[go].t}</button>`}<div class="week" aria-label="أيام اللعب هذا الأسبوع">${weekDots()}<span>${S.dm===dayNo()?'أكملتِ مهمة اليوم':'أيام مهماتي'}</span></div>`;
   const got=L.filter(l=>starsOf(l)===3).length;
   $('#stkTitle').textContent=`ملصقات ${sb.t}: ${got} من ${L.length}`;
   $('#stickers').innerHTML=L.map(l=>`<div class="slot${starsOf(l)===3?' got':''}" title="${l.t}"><span>${l.e}</span></div>`).join('');
@@ -711,6 +749,11 @@ function askText(q){
   }
   return '';
 }
+/* The question itself, spoken in English (recorded clip per question type). */
+function askEn(q){
+  const col=q.lv.kind==='color';
+  return ({point:'What is this?',tap:'Listen and touch.',spell:'Which letter is missing?',first:q.lv.kind==='phon'?'What is the first sound?':'Which letter does it start with?',find:'Which picture starts with this sound?',confuse:'Choose the correct word.',p2w:col?'What colour is this?':'What is this?',w2p:col?'Listen and choose the colour.':'Listen and choose the picture.',count:'How many?',w2d:'Listen and choose the number.',sent:'Choose the correct sentence.',fill:'Complete the sentence.',organ:'Which body part do we use?',organ2:'Which sense is this?',object:'Which sense do we use?',sentence:'Complete the sentence.',seq:'What is the missing number?',next:'What number comes next?',rule:'What are we counting by?',build:'Spell the word.',order:'Make the sentence.',pairs:'Match the pairs.'})[q.type]||'';
+}
 function sayText(q){
   const it=q.item;
   if(q.type==='find') return it[0][0];
@@ -786,9 +829,11 @@ function start(i){
   if(G)clearTimeout(G.tid);
   clearTimeout(sayT);
   const daily=i==='daily',sb=subj();
-  G={sb,i,daily,q:daily?buildDaily():buildQs(sb,sb.levels[i]),k:0,pts:0,miss:0,streak:0,lock:false,cur:null,at:null,nq:0,n1:0,t0:Date.now()};
+  const r=loadRun(daily?'daily':sb.id+':'+i,daily);
+  if(r) G={sb,i,daily,q:r.q,k:r.k||0,pts:r.pts||0,miss:r.miss||0,streak:r.streak||0,lock:false,cur:null,at:null,nq:r.nq||0,n1:r.n1||0,t0:Date.now()-(r.el||0)};
+  else G={sb,i,daily,q:daily?buildDaily():buildQs(sb,sb.levels[i]),k:0,pts:0,miss:0,streak:0,lock:false,cur:null,at:null,nq:0,n1:0,t0:Date.now()};
   const need=new Set();
-  G.q.forEach(q=>{[sayText(q),afterText(q)].forEach(w=>{if(w){const k=clipKey(w);need.add(k);loadClip(k).catch(()=>{})}})});
+  G.q.forEach(q=>{[askEn(q),sayText(q),afterText(q)].forEach(w=>{if(w){const k=clipKey(w);need.add(k);loadClip(k).catch(()=>{})}})});
   Object.keys(BUF).forEach(k=>{if(!need.has(k)&&!/^(try-again|excellent|great|well-done|you-win)$/.test(k))delete BUF[k]});
   show('play');
   try{history.pushState({play:1},'')}catch(e){}
@@ -803,7 +848,7 @@ function nextQ(){
   const q=G.cur=G.q[G.k];
   G.lock=false;G.qt=Date.now();
   clearTimeout(sayT);
-  $('#ask').innerHTML=askText(q);
+  $('#ask').innerHTML=askText(q)+`<small dir="ltr">${askEn(q)}</small>`;
   $('#stim').innerHTML=stimHTML(q);
   q.pos=0;q.bad=0;q.sel=null;q.done=0;
   $('#stim').hidden=q.type==='pairs';
@@ -817,8 +862,9 @@ function nextQ(){
   updBar();
   const w=sayText(q),prev=G.k>0?G.q[G.k-1]:null;
   const word=()=>{if(G.cur===q&&!G.lock&&!$('#play').hidden&&w)say(w)};
-  sayT=setTimeout(()=>{if(!prev||prev.type!==q.type)sayAr(plain(askText(q)),word);else word()},250);
+  sayT=setTimeout(()=>{const a=askEn(q);if(a&&!S.mute)say(a,null,word);else word()},250);
   twfix($('#play'));
+  saveRun();
 }
 function pairPic(q,x){
   const k=q.lv.kind;
@@ -930,7 +976,7 @@ function resolve(ok){
     if(G.at) burst(G.at[0],G.at[1]);
     setM('happy');
     $('#fb').innerHTML=`<div><span class="good">${pick(GOOD)} +${gain}${first&&G.streak>=3?' (سلسلة!)':''}</span>${meaning(q)}</div>`;
-    G.k++;updBar();
+    G.k++;updBar();saveRun();
     const adv=()=>{if(G!==g||G.k!==k+1||$('#play').hidden)return;clearTimeout(G.tid);G.tid=setTimeout(nextQ,700)};
     G.tid=setTimeout(nextQ,S.mute?1500:5500);
     if(after) sayT=setTimeout(()=>say(after,null,adv),380);else{clearTimeout(G.tid);G.tid=setTimeout(nextQ,1300)}
@@ -941,13 +987,14 @@ function resolve(ok){
     setM('think');
     $('#fb').innerHTML=`<div><span class="bad">لا بأس، هذا هو الجواب الصحيح</span>${meaning(q)}</div><button class="btn primary" id="go" type="button">التالي</button>`;
     sayT=setTimeout(()=>say(after),500);
-    G.k++;updBar();
+    G.k++;updBar();saveRun();
     $('#go').focus();$('#go').scrollIntoView({block:'nearest'});
   }
 }
 function finish(){
   const t=dayNo(),dy=S.day[t]||(S.day[t]={ms:0,q:0,ok:0,lv:0});
   dy.lv++;
+  delete S.runs[runKey()];
   const rest=dy.ms>=15*6e4||dy.lv>=5;
   let st,title,line,prize='',pk;
   if(G.daily){
@@ -1025,11 +1072,10 @@ $('#stim').addEventListener('click',e=>{if(e.target.closest('#sayBtn')){say(sayT
 $('#fb').addEventListener('click',e=>{if(e.target.closest('#go'))nextQ()});
 function leave(){if(!G)return show('home');clearTimeout(G.tid);clearTimeout(sayT);stopVoice();if(!$('#play').hidden&&G.k>=G.q.length)return finish();show('home')}
 $('#quit').addEventListener('click',leave);
-$('#masc').addEventListener('click',()=>{if(G&&G.cur&&!G.lock){const q=G.cur,w=sayText(q);sayAr(plain(askText(q)),()=>{if(G.cur===q&&!G.lock&&w)say(w)})}});
+$('#masc').addEventListener('click',()=>{if(G&&G.cur&&!G.lock){const q=G.cur,w=sayText(q);say(askEn(q),null,()=>{if(G.cur===q&&!G.lock&&w)say(w)})}});
 window.addEventListener('popstate',()=>{if(!$('#play').hidden||!$('#result').hidden)leave()});
 $('#next').addEventListener('click',()=>start(G.i+1));
 $('#again').addEventListener('click',()=>start(G.i));
-$('#masc').addEventListener('click',()=>{if(G&&G.cur&&!G.lock)tone(SND.sticker)});
 $('#toMap').addEventListener('click',()=>show('home'));
 $('#who').addEventListener('click',()=>{pending=null;openWho()});
 $('#mute').addEventListener('click',()=>{S.mute=!S.mute;save();renderTop();if(S.mute)stopVoice();else tone(SND.ok)});
@@ -1086,7 +1132,7 @@ function renderParent(){
 function restore(code){
   let o=null;try{o=JSON.parse(decodeURIComponent(escape(atob(code.trim()))))}catch(e){}
   if(!o||typeof o!=='object'||typeof o.lv!=='object') return false;
-  const n={name:'جمان',av:AVS.includes(o.av)?o.av:'',lv:{},xp:+o.xp||0,mute:!!o.mute,subj:SUBJ.some(x=>x.id===o.subj)?o.subj:'en2',m:{},dd:[],day:{},dm:+o.dm||0};
+  const n={name:'جمان',av:AVS.includes(o.av)?o.av:'',lv:{},xp:+o.xp||0,mute:!!o.mute,subj:SUBJ.some(x=>x.id===o.subj)?o.subj:'en2',m:{},dd:[],day:{},dm:+o.dm||0,runs:{}};
   ALL.forEach(l=>{const v=o.lv[l.id];if(v&&typeof v==='object')n.lv[l.id]={s:Math.max(0,Math.min(3,+v.s||0)),p:+v.p||0}});
   if(o.m&&typeof o.m==='object')Object.keys(o.m).forEach(k=>{const v=o.m[k];if(KIDX[k]&&v&&typeof v==='object')n.m[k]={b:Math.max(0,Math.min(4,+v.b||0)),d:+v.d||0,r:+v.r||0,w:+v.w||0}});
   if(Array.isArray(o.dd))n.dd=o.dd.map(Number).filter(Number.isFinite).slice(-60);
